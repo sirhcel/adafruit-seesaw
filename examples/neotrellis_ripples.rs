@@ -1,12 +1,13 @@
 #![no_std]
 #![no_main]
+#![allow(incomplete_features)]
+#![feature(generic_const_exprs)]
+
 /// Arduino example: https://github.com/adafruit/Adafruit_Seesaw/blob/master/examples/NeoTrellis/ripples/ripples.ino
 /// Demo video: https://storage.googleapis.com/apemedia/neotrellis576.mp4
-use adafruit_seesaw::{
-    devices::{NeoTrellis, NeoTrellisColor},
-    prelude::*,
-    SeesawDriver,
-};
+use adafruit_seesaw::devices::{NeoTrellis, NeoTrellisColor};
+use adafruit_seesaw::prelude::*;
+use adafruit_seesaw::{Driver, SeesawDriver, SeesawError};
 use cortex_m_rt::entry;
 use heapless::Deque;
 use rtt_target::{rprintln, rtt_init_print};
@@ -117,10 +118,7 @@ fn main() -> ! {
 
         // Update neopixels
         #[cfg(feature = "module_neopixel")]
-        trellis
-            .set_neopixel_colors(&matrix)
-            .and_then(|_| trellis.sync_neopixel())
-            .expect("Failed to update neopixels");
+        update_trellis(&mut trellis, &matrix).expect("Failed to update neopixels");
     }
 }
 
@@ -137,6 +135,21 @@ fn handle_panic(info: &core::panic::PanicInfo) -> ! {
         rprintln!("Panic occurred but can't get location information...");
     }
     loop {}
+}
+
+#[cfg(feature = "module_neopixel")]
+fn update_trellis<D: Driver>(
+    trellis: &mut NeoTrellis<D>,
+    matrix: &[Color; <NeoTrellis<D> as NeopixelModule<D>>::N_LEDS],
+) -> Result<(), SeesawError<D::Error>>
+where
+    [(); 2 + color_bytes_per_write(<NeoTrellis<D> as NeopixelModule<D>>::C_SIZE)]: Sized,
+    [(); <NeoTrellis<D> as NeopixelModule<D>>::N_LEDS]: Sized,
+{
+    // Update neopixels
+    trellis
+        .set_neopixel_colors(matrix)
+        .and_then(|_| trellis.sync_neopixel())
 }
 
 #[derive(Copy, Clone, Debug, Default)]
